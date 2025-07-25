@@ -5,6 +5,7 @@
 pub enum Token<'a> {
     LessThan,
     GreaterThan,
+    SlashedLessThan,
     Text(&'a str),
 }
 
@@ -22,6 +23,11 @@ impl<'a> Iterator for Lexer<'a> {
     type Item = Token<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
+        if self.rest.starts_with("</") {
+            self.rest = &self.rest[2..];
+            return Some(Token::SlashedLessThan);
+        }
+
         let c = self.rest.chars().next()?;
         match c {
             '<' if !self.rest.starts_with("<<") => {
