@@ -1,7 +1,8 @@
 // TODO: remove me
 #![allow(dead_code)]
 
-use crate::lex::{Lexer, Token};
+use crate::lex::Token;
+use std::iter::Peekable;
 
 #[derive(Debug, PartialEq)]
 enum Node<'a> {
@@ -10,26 +11,38 @@ enum Node<'a> {
     StyleCloser(&'a str),
 }
 
-struct Parser<'a> {
-    lexer: Lexer<'a>,
+struct Parser<'a, TokenStream>
+where
+    TokenStream: Iterator<Item = Token<'a>>,
+{
+    tokens: Peekable<TokenStream>,
 }
 
-impl<'a> Parser<'a> {
-    fn new(lexer: Lexer<'a>) -> Self {
-        Self { lexer }
+impl<'a, TokenStream> Parser<'a, TokenStream>
+where
+    TokenStream: Iterator<Item = Token<'a>>,
+{
+    /// Create a parser from an iterator that emits `Token`s, such as a `Lexer`.
+    fn new(tokens: TokenStream) -> Self {
+        Self {
+            tokens: tokens.peekable(),
+        }
     }
 }
 
-impl<'a> Iterator for Parser<'a> {
+impl<'a, TokenStream> Iterator for Parser<'a, TokenStream>
+where
+    TokenStream: Iterator<Item = Token<'a>>,
+{
     // TODO: use better errors that useful for the lib client to debug
     type Item = Result<Node<'a>, ()>;
 
     /// Should not call `next()` again after an error was returned
     fn next(&mut self) -> Option<Self::Item> {
-        let token = self.lexer.next()?;
+        let token = self.tokens.next()?;
         match token {
             Token::LessThan => {
-                let (a, b) = (self.lexer.next(), self.lexer.next());
+                let (a, b) = (self.tokens.next(), self.tokens.next());
                 match (a, b) {
                     (Some(Token::Text(style)), Some(Token::GreaterThan)) => {
                         Some(Ok(Node::StyleOpener(style)))
@@ -40,11 +53,13 @@ impl<'a> Iterator for Parser<'a> {
             }
             Token::GreaterThan => Some(Err(())),
             Token::SlashedLessThan => {
-                let (a, b) = (self.lexer.next(), self.lexer.next());
+                let (a, b) = (self.tokens.next(), self.tokens.peek());
                 match (a, b) {
                     (Some(Token::Text(style)), Some(Token::GreaterThan)) => {
+                        self.tokens.next(); // consume the `>` in `b` since we only peeked it
                         Some(Ok(Node::StyleCloser(style)))
                     }
+                    (Some(Token::GreaterThan), _) => Some(Ok(Node::StyleCloser(""))),
                     // TODO: we can give more specific errors here (eg the exact cause)
                     _ => Some(Err(())),
                 }
@@ -57,6 +72,7 @@ impl<'a> Iterator for Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lex::Lexer;
 
     #[test]
     fn not_closing_tag_opener() {
