@@ -35,14 +35,17 @@ impl<'a> Iterator for Lexer<'a> {
             _ => {
                 let mut bracket_i = 0;
                 loop {
-                    bracket_i = self.rest[bracket_i..]
-                        .find(['<', '>'])
-                        .unwrap_or(self.rest.len());
-                    if !self.rest[bracket_i..].starts_with("<<")
-                        && !self.rest[bracket_i..].starts_with(">>")
-                    {
+                    let Some(i) = self.rest[bracket_i..].find(['<', '>']) else {
+                        bracket_i = self.rest.len();
+                        break;
+                    };
+
+                    bracket_i += i;
+
+                    if !self.rest[bracket_i + 1..].starts_with(['<', '>']) {
                         break; // not an escape sequence, so break
                     }
+
                     // NOTE: we know the string has atleast two chars,
                     // so it is safe to increment by 2
                     bracket_i += 2;
