@@ -180,6 +180,12 @@ mod tests {
     }
 
     #[test]
+    fn empty_input() {
+        let mut lexer = Lexer::new("");
+        assert_eq!(lexer.next(), None);
+    }
+
+    #[test]
     fn a_long_input() {
         let mut lexer = Lexer::new("ab<cd>ef<gh>ij</kl>mn</op>qr<<st<</uv>>wx");
 
