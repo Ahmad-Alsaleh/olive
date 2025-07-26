@@ -1,3 +1,6 @@
+// TODO: remove me
+#![allow(dead_code)]
+
 #[derive(Debug, PartialEq)]
 pub(crate) enum Token<'a> {
     LessThan,
@@ -6,6 +9,26 @@ pub(crate) enum Token<'a> {
     Text(&'a str),
 }
 
+// TODO: mak this doc-test compile
+/// A struct that implements an iterator that emit `Token`s. For example, `"<red>hello</red>` will
+/// be lexed into the tokens `< | red | > | hello | </ | red | >`.
+///
+/// See the `crate` level documentation for more information.
+///
+/// # Examples
+///
+/// ```
+/// # use olive::lex::{Lexer, Token};
+/// let mut lexer = Lexer::new("<red>some text</red>");
+/// assert_eq!(lexer.next(), Some(Token::LessThan));
+/// assert_eq!(lexer.next(), Some(Token::Text("red")));
+/// assert_eq!(lexer.next(), Some(Token::GreaterThan));
+/// assert_eq!(lexer.next(), Some(Token::Text("some text")));
+/// assert_eq!(lexer.next(), Some(Token::SlashedLessThan));
+/// assert_eq!(lexer.next(), Some(Token::Text("red")));
+/// assert_eq!(lexer.next(), Some(Token::GreaterThan));
+/// assert_eq!(lexer.next(), None);
+/// ```
 pub(crate) struct Lexer<'a> {
     rest: &'a str,
 }

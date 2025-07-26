@@ -5,13 +5,29 @@ use crate::lex::Token;
 use std::iter::Peekable;
 
 #[derive(Debug, PartialEq)]
-enum Node<'a> {
+pub(crate) enum Node<'a> {
     Text(&'a str),
     StyleOpener(&'a str),
     StyleCloser(&'a str),
 }
 
-struct Parser<'a, TokenStream>
+/// A struct that implements an iterator that emits `Node`s. A `Node` is a group of `Token`s. For
+/// example, `"<red>hello</red>"` will be lexed into the tokens `< | red | > | hello | </ | red | >`.
+/// Then, the `Parser` will group the first three tokens into a single node `<red>`, same with `</red>`.
+///
+/// See the `crate` level documentation for more information.
+///
+/// # Examples
+///
+/// ```
+/// # use olive::lex::{Lexer, Token};
+/// let lexer = Lexer::new("<red>some text</red>");
+/// let mut parser = Parser::new(lexer);
+/// assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("red"))));
+/// assert_eq!(parser.next(), Some(Ok(Node::Text("some text"))));
+/// assert_eq!(parser.next(), Some(Ok(Node::StyleCloser("red"))));
+/// ```
+pub(crate) struct Parser<'a, TokenStream>
 where
     TokenStream: Iterator<Item = Token<'a>>,
 {
