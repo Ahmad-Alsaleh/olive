@@ -45,6 +45,7 @@
 
 mod lex;
 mod parser;
+mod styler;
 
 // #[test]
 // fn tag_not_closed() {
