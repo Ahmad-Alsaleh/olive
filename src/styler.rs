@@ -67,3 +67,61 @@ where
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn tag_not_closed() {
+        let _input = "<red>some text";
+        let _input = "hello<red>some text";
+    }
+
+    #[test]
+    fn styled_text_and_plain_text() {
+        let _input = "not tagged<red>tagged text</red>not tagged again";
+    }
+
+    #[test]
+    fn all_input_is_colored_and_styled() {
+        let _input = "<red><bold>some text</bold></red>";
+        let _input = "<bold><red>some text</red></bold>";
+    }
+
+    #[test]
+    fn nothing_to_style() {
+        let _input = "<red></red>";
+        let _input = "<red></>";
+        let _input = "<red></bold></></>";
+    }
+
+    #[test]
+    fn no_style() {
+        let _input = "hello";
+    }
+
+    #[test]
+    fn interleaving_colors_and_styles() {
+        let _input = "plain text<bold>bold text<red>red and bold</bold>red again</red>plain again";
+        let _input = "plain text<red>red text<bold>red and bold</red>bold again</bold>plain again";
+    }
+
+    #[test]
+    fn overloapping_colors_and_styles() {
+        let _input = "plain text<red>red text<bold>bold text</bold>red again</red>plain again";
+    }
+
+    #[test]
+    fn overloapping_colros() {
+        let _input = "plain text<red>red text<green>green text</green>red again</red>plain again";
+    }
+
+    #[test]
+    fn interleaving_colors() {
+        let _input = "plain text<red>red text<green>green text</red>green again</green>plain again";
+    }
+
+    #[test]
+    fn invalid_tag_name() {
+        let _input = "<invalid>some text</invalid>";
+    }
+}
