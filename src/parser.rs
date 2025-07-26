@@ -167,6 +167,25 @@ mod tests {
     }
 
     #[test]
+    fn tag_keyword_in_normal_text() {
+        let mut lexer = Lexer::new("red<red>red</red>red");
+        assert_eq!(parser.next(), Some(Ok(Node::Text("red"))));
+        assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("red"))));
+        assert_eq!(parser.next(), Some(Ok(Node::Text("red"))));
+        assert_eq!(parser.next(), Some(Ok(Node::StyleCloser("red"))));
+        assert_eq!(parser.next(), Some(Ok(Node::Text("red"))));
+        assert_eq!(lexer.next(), None);
+
+        let mut lexer = Lexer::new("bold<bold>bold</bold>bold");
+        assert_eq!(parser.next(), Some(Ok(Node::Text("bold"))));
+        assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("bold"))));
+        assert_eq!(parser.next(), Some(Ok(Node::Text("bold"))));
+        assert_eq!(parser.next(), Some(Ok(Node::StyleCloser("bold"))));
+        assert_eq!(parser.next(), Some(Ok(Node::Text("bold"))));
+        assert_eq!(lexer.next(), None);
+    }
+
+    #[test]
     fn a_long_input() {
         let lexer = Lexer::new("ab<red>cd<bold>ef</red>gh</bold>ij<green>kl</>mn");
         let mut parser = Parser::new(lexer);
