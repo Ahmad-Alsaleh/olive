@@ -52,7 +52,7 @@ impl<'a, TokenStream> Iterator for Parser<'a, TokenStream>
 where
     TokenStream: Iterator<Item = Token<'a>>,
 {
-    // TODO: use better errors that useful for the lib client to debug
+    // TODO: use better errors that are useful for the lib client to debug
     type Item = Result<Node<'a>, ()>;
 
     /// Should not call `next()` again after an error was returned
