@@ -14,7 +14,7 @@
 //! Notice how `<red>` is one group now (same for `</red>`).
 //!
 //! Then, the styler will decide what style(s) each text part will have:
-//! ```
+//! ```plain
 //! <red> | hello | </red>
 //!         ^^^^^
 //!         red
@@ -32,6 +32,7 @@
 //! Notice how the part in the middle is both colored and in bold, this is because the stylers are
 //! Interleaving.
 //!
+//! ```plain
 //!                               ----------------bold----------------
 //!                               |                                  |
 //! `"plain text<red>colored text<b>colored and bold</red>bold text</b>plain text"`
@@ -39,8 +40,7 @@
 //!              |                  ------both------    |
 //!              |                                      |
 //!              ------------------red-------------------
-//!
-//!
+//! ```
 //!
 
 mod lex;
