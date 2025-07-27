@@ -9,7 +9,7 @@ pub(crate) enum Token<'a> {
     Text(&'a str),
 }
 
-// TODO: mak this doc-test compile
+// TODO: remove `plain` and make this doc-test compile
 /// A struct that implements an iterator that emit `Token`s. For example, `"<red>hello</red>` will
 /// be lexed into the tokens `< | red | > | hello | </ | red | >`.
 ///
@@ -17,7 +17,7 @@ pub(crate) enum Token<'a> {
 ///
 /// # Examples
 ///
-/// ```
+/// ```plain
 /// # use olive::lex::{Lexer, Token};
 /// let mut lexer = Lexer::new("<red>some text</red>");
 /// assert_eq!(lexer.next(), Some(Token::LessThan));

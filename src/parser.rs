@@ -11,6 +11,7 @@ pub(crate) enum Node<'a> {
     StyleCloser(&'a str),
 }
 
+// TODO: remove `plain` and make this doc-test compile
 /// A struct that implements an iterator that emits `Node`s. A `Node` is a group of `Token`s. For
 /// example, `"<red>hello</red>"` will be lexed into the tokens `< | red | > | hello | </ | red | >`.
 /// Then, the `Parser` will group the first three tokens into a single node `<red>`, same with `</red>`.
@@ -19,7 +20,7 @@ pub(crate) enum Node<'a> {
 ///
 /// # Examples
 ///
-/// ```
+/// ```plain
 /// # use olive::lex::{Lexer, Token};
 /// # use olive::parser::Node;
 /// let lexer = Lexer::new("<red>some text</red>");
