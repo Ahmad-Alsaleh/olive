@@ -60,6 +60,9 @@ impl<'a> Iterator for Lexer<'a> {
             }
             _ => {
                 let mut bracket_i = 0;
+
+                // search for a bracket that is not escaped, i.e. not followed by another bracket
+                // such as `>>` or `<<`
                 loop {
                     let Some(i) = self.rest[bracket_i..].find(['<', '>']) else {
                         bracket_i = self.rest.len();
@@ -68,7 +71,9 @@ impl<'a> Iterator for Lexer<'a> {
 
                     bracket_i += i;
 
-                    if !self.rest[bracket_i + 1..].starts_with(['<', '>']) {
+                    let mut bracket_onwards = self.rest[bracket_i..].chars();
+                    let (bracket, next_char) = (bracket_onwards.next(), bracket_onwards.next());
+                    if next_char != bracket {
                         break; // not an escape sequence, so break
                     }
 
@@ -229,6 +234,48 @@ mod tests {
         assert_eq!(lexer.next(), Some(Token::Text("op")));
         assert_eq!(lexer.next(), Some(Token::GreaterThan));
         assert_eq!(lexer.next(), Some(Token::Text("qr<<st<</uv>>wx")));
+        assert_eq!(lexer.next(), None);
+    }
+
+    #[test]
+    fn greater_than_then_less_than() {
+        let mut lexer = Lexer::new("<red><blue>hello</></>");
+        assert_eq!(lexer.next(), Some(Token::LessThan));
+        assert_eq!(lexer.next(), Some(Token::Text("red")));
+        assert_eq!(lexer.next(), Some(Token::GreaterThan));
+        assert_eq!(lexer.next(), Some(Token::LessThan));
+        assert_eq!(lexer.next(), Some(Token::Text("blue")));
+        assert_eq!(lexer.next(), Some(Token::GreaterThan));
+        assert_eq!(lexer.next(), Some(Token::Text("hello")));
+        assert_eq!(lexer.next(), Some(Token::SlashedLessThan));
+        assert_eq!(lexer.next(), Some(Token::GreaterThan));
+        assert_eq!(lexer.next(), Some(Token::SlashedLessThan));
+        assert_eq!(lexer.next(), Some(Token::GreaterThan));
+        assert_eq!(lexer.next(), None);
+    }
+
+    #[test]
+    fn greater_than_then_less_than_without_text_before_it() {
+        let mut lexer = Lexer::new("><");
+        assert_eq!(lexer.next(), Some(Token::GreaterThan));
+        assert_eq!(lexer.next(), Some(Token::LessThan));
+        assert_eq!(lexer.next(), None);
+    }
+
+    #[test]
+    fn less_than_then_greater_than() {
+        let mut lexer = Lexer::new("hello<>");
+        assert_eq!(lexer.next(), Some(Token::Text("hello")));
+        assert_eq!(lexer.next(), Some(Token::LessThan));
+        assert_eq!(lexer.next(), Some(Token::GreaterThan));
+        assert_eq!(lexer.next(), None);
+    }
+
+    #[test]
+    fn less_than_then_greater_than_without_text_before_it() {
+        let mut lexer = Lexer::new("<>");
+        assert_eq!(lexer.next(), Some(Token::LessThan));
+        assert_eq!(lexer.next(), Some(Token::GreaterThan));
         assert_eq!(lexer.next(), None);
     }
 }
