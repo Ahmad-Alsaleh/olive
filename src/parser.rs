@@ -21,6 +21,7 @@ pub(crate) enum Node<'a> {
 ///
 /// ```
 /// # use olive::lex::{Lexer, Token};
+/// # use olive::parser::Node;
 /// let lexer = Lexer::new("<red>some text</red>");
 /// let mut parser = Parser::new(lexer);
 /// assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("red"))));
@@ -168,21 +169,23 @@ mod tests {
 
     #[test]
     fn tag_keyword_in_normal_text() {
-        let mut lexer = Lexer::new("red<red>red</red>red");
+        let lexer = Lexer::new("red<red>red</red>red");
+        let mut parser = Parser::new(lexer);
         assert_eq!(parser.next(), Some(Ok(Node::Text("red"))));
         assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("red"))));
         assert_eq!(parser.next(), Some(Ok(Node::Text("red"))));
         assert_eq!(parser.next(), Some(Ok(Node::StyleCloser("red"))));
         assert_eq!(parser.next(), Some(Ok(Node::Text("red"))));
-        assert_eq!(lexer.next(), None);
+        assert_eq!(parser.next(), None);
 
-        let mut lexer = Lexer::new("bold<bold>bold</bold>bold");
+        let lexer = Lexer::new("bold<bold>bold</bold>bold");
+        let mut parser = Parser::new(lexer);
         assert_eq!(parser.next(), Some(Ok(Node::Text("bold"))));
         assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("bold"))));
         assert_eq!(parser.next(), Some(Ok(Node::Text("bold"))));
         assert_eq!(parser.next(), Some(Ok(Node::StyleCloser("bold"))));
         assert_eq!(parser.next(), Some(Ok(Node::Text("bold"))));
-        assert_eq!(lexer.next(), None);
+        assert_eq!(parser.next(), None);
     }
 
     #[test]
