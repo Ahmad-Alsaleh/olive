@@ -42,7 +42,8 @@ impl<'a, NodeStream> Iterator for Styler<'a, NodeStream>
 where
     NodeStream: Iterator<Item = Node<'a>>,
 {
-    type Item = StyledText<'a>;
+    // TODO: use better errors that are useful for the lib client to debug
+    type Item = Result<StyledText<'a>, ()>;
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
@@ -52,16 +53,18 @@ where
                     self.styles.push(style);
                 }
                 Node::StyleCloser(style) => {
-                    // remove all occurences of `style` in `self.styles`
-                    while let Some(i) = self.styles.iter().position(|&item| item == style) {
+                    if let Some(i) = self.styles.iter().rposition(|&item| item == style) {
                         self.styles.remove(i);
+                    } else {
+                        // closing a non-opened tag. e.g.: "hello</green>"
+                        return Some(Err(()));
                     }
                 }
                 Node::Text(text) => {
-                    return Some(StyledText {
+                    return Some(Ok(StyledText {
                         text,
                         styles: self.styles.clone(),
-                    });
+                    }));
                 }
             }
         }
