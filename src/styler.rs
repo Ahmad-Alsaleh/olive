@@ -19,7 +19,7 @@ pub(crate) struct StyledText<'a> {
 
 pub(crate) struct Styler<'a, NodeStream>
 where
-    NodeStream: Iterator<Item = Node<'a>>,
+    NodeStream: Iterator<Item = Result<Node<'a>, ()>>,
 {
     nodes: NodeStream,
     styles: Vec<&'a str>,
@@ -27,10 +27,10 @@ where
 
 impl<'a, NodeStream> Styler<'a, NodeStream>
 where
-    NodeStream: Iterator<Item = Node<'a>>,
+    NodeStream: Iterator<Item = Result<Node<'a>, ()>>,
 {
     /// Create a styler from an iterator that emits `Node`s, such as a `Parser`.
-    fn new(nodes: NodeStream) -> Self {
+    pub(crate) fn new(nodes: NodeStream) -> Self {
         Self {
             nodes,
             styles: Vec::new(),
@@ -40,7 +40,7 @@ where
 
 impl<'a, NodeStream> Iterator for Styler<'a, NodeStream>
 where
-    NodeStream: Iterator<Item = Node<'a>>,
+    NodeStream: Iterator<Item = Result<Node<'a>, ()>>,
 {
     // TODO: use better errors that are useful for the lib client to debug
     type Item = Result<StyledText<'a>, ()>;
@@ -49,10 +49,11 @@ where
         loop {
             let node = self.nodes.next()?;
             match node {
-                Node::StyleOpener(style) => {
+                Err(()) => return Some(Err(())),
+                Ok(Node::StyleOpener(style)) => {
                     self.styles.push(style);
                 }
-                Node::StyleCloser(style) => {
+                Ok(Node::StyleCloser(style)) => {
                     if let Some(i) = self.styles.iter().rposition(|&item| item == style) {
                         self.styles.remove(i);
                     } else {
@@ -60,7 +61,7 @@ where
                         return Some(Err(()));
                     }
                 }
-                Node::Text(text) => {
+                Ok(Node::Text(text)) => {
                     return Some(Ok(StyledText {
                         text,
                         styles: self.styles.clone(),
