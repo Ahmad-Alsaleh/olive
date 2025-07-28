@@ -13,8 +13,10 @@ pub(crate) enum Node<'a> {
 
 // TODO: remove `plain` and make this doc-test compile
 /// A struct that implements an iterator that emits `Node`s. A `Node` is a group of `Token`s. For
-/// example, `"<red>hello</red>"` will be lexed into the tokens `< | red | > | hello | </ | red | >`.
-/// Then, the `Parser` will group the first three tokens into a single node `<red>`, same with `</red>`.
+/// example, `"<red>hello</red>"` will be lexed into the `Token`s: `< | red | > | hello | </ | red | >`.
+/// Then, the `Parser` will group the first three tokens into a single node `<red>` and the last three
+/// tokens into a single node `</red>`, producing the nodes: `<red> | hello | </red>`
+///
 ///
 /// See the `crate` level documentation for more information.
 ///
@@ -41,7 +43,7 @@ where
     TokenStream: Iterator<Item = Token<'a>>,
 {
     /// Create a parser from an iterator that emits `Token`s, such as a `Lexer`.
-    fn new(tokens: TokenStream) -> Self {
+    pub(crate) fn new(tokens: TokenStream) -> Self {
         Self {
             tokens: tokens.peekable(),
         }
