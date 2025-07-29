@@ -2,13 +2,81 @@
 #![allow(dead_code)]
 
 use crate::lex::Token;
-use std::iter::Peekable;
+use colored::{Color, Styles};
+use std::{iter::Peekable, str::FromStr};
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Node<'a> {
     Text(&'a str),
-    StyleOpener(&'a str),
-    StyleCloser(&'a str),
+    // TODO: replace styleopen/closer with Tag(enum Tag{Color, Styles})
+    // where Color and Styles are from the color crate
+    TagOpener(Tag),
+    TagCloser(Option<Tag>), // using `Option` as we can have `</>` as a tag closer
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum Tag {
+    Color(Color),
+    Styles(Styles),
+}
+
+impl TryFrom<&str> for Tag {
+    type Error = ();
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        // TODO: support having a color and a style in the same tag text, e.g.: <red bold>, <bold
+        // red>, <red bold on blue>. an easy way to implement it is to split on whitespace and
+        // make two-word colors (eg light-blue) one word seperated by a dash.
+        // TODO: parse background color (syntax: <on red>, <green on blue>, <rgb(1,2,3) on yello>)
+        // an easy way to implement it is to split at 'on', anything before it, if any, is fg and
+        // anything after it, if any, is bg. so over all, split once at 'on' then split the first
+        // part at white space (for color + styles).
+        // TODO: add test cases for rgb parsing
+        fn parse_rgb_color(s: &str) -> Result<Color, ()> {
+            let Some(bracket_i) = s.find(')') else {
+                return Err(());
+            };
+            let mut color = s[4..bracket_i].splitn(3, ',');
+            // `extra` is used to ensure exactly three values are given (r, g, and b only)
+            let (r, g, b, extra) = (color.next(), color.next(), color.next(), color.next());
+            match (r, g, b, extra) {
+                (Some(r), Some(g), Some(b), None) => Ok(Color::TrueColor {
+                    r: r.trim().parse().map_err(|_| ())?,
+                    g: g.trim().parse().map_err(|_| ())?,
+                    b: b.trim().parse().map_err(|_| ())?,
+                }),
+                // TODO: use better errors
+                _ => Err(()),
+            }
+        }
+        if value.starts_with("rgb(") {
+            let color = parse_rgb_color(value)?;
+            Ok(Tag::Color(color))
+        }
+        // TODO: replace `Color::from_str` as it allocates,
+        // plus, colors like `light blue` should be `light-blue`
+        else if let Ok(color) = Color::from_str(value) {
+            Ok(Tag::Color(color))
+        } else if value.eq_ignore_ascii_case("bold") || value.eq_ignore_ascii_case("b") {
+            Ok(Tag::Styles(Styles::Bold))
+        } else if value.eq_ignore_ascii_case("dimmed") {
+            Ok(Tag::Styles(Styles::Dimmed))
+        } else if value.eq_ignore_ascii_case("underline") || value.eq_ignore_ascii_case("u") {
+            Ok(Tag::Styles(Styles::Underline))
+        } else if value.eq_ignore_ascii_case("reversed") {
+            Ok(Tag::Styles(Styles::Reversed))
+        } else if value.eq_ignore_ascii_case("italic") || value.eq_ignore_ascii_case("i") {
+            Ok(Tag::Styles(Styles::Italic))
+        } else if value.eq_ignore_ascii_case("blink") {
+            Ok(Tag::Styles(Styles::Blink))
+        } else if value.eq_ignore_ascii_case("hidden") {
+            Ok(Tag::Styles(Styles::Hidden))
+        } else if value.eq_ignore_ascii_case("strikethrough") || value.eq_ignore_ascii_case("s") {
+            Ok(Tag::Styles(Styles::Strikethrough))
+        } else {
+            Err(())
+        }
+    }
 }
 
 // TODO: remove `plain` and make this doc-test compile
@@ -64,8 +132,12 @@ where
             Token::LessThan => {
                 let (a, b) = (self.tokens.next(), self.tokens.next());
                 match (a, b) {
-                    (Some(Token::Text(style)), Some(Token::GreaterThan)) => {
-                        Some(Ok(Node::StyleOpener(style)))
+                    (Some(Token::Text(tag_text)), Some(Token::GreaterThan)) => {
+                        if let Ok(tag) = Tag::try_from(tag_text) {
+                            Some(Ok(Node::TagOpener(tag)))
+                        } else {
+                            Some(Err(()))
+                        }
                     }
                     // TODO: we can give more specific errors here (eg the exact cause)
                     _ => Some(Err(())),
@@ -75,11 +147,15 @@ where
             Token::SlashedLessThan => {
                 let (a, b) = (self.tokens.next(), self.tokens.peek());
                 match (a, b) {
-                    (Some(Token::Text(style)), Some(Token::GreaterThan)) => {
-                        self.tokens.next(); // consume the `>` in `b` since we only peeked it
-                        Some(Ok(Node::StyleCloser(style)))
+                    (Some(Token::Text(tag_text)), Some(Token::GreaterThan)) => {
+                        self.tokens.next(); // consume the `>` token since we only peek-ed it
+                        if let Ok(tag) = Tag::try_from(tag_text) {
+                            Some(Ok(Node::TagCloser(Some(tag))))
+                        } else {
+                            Some(Err(()))
+                        }
                     }
-                    (Some(Token::GreaterThan), _) => Some(Ok(Node::StyleCloser(""))),
+                    (Some(Token::GreaterThan), _) => Some(Ok(Node::TagCloser(None))),
                     // TODO: we can give more specific errors here (eg the exact cause)
                     _ => Some(Err(())),
                 }
@@ -148,7 +224,7 @@ mod tests {
         // TODO: maybe StyleCloser should wrap an Option
         let lexer = Lexer::new("</>");
         let mut parser = Parser::new(lexer);
-        assert_eq!(parser.next(), Some(Ok(Node::StyleCloser(""))));
+        assert_eq!(parser.next(), Some(Ok(Node::TagCloser(None))));
     }
 
     #[test]
@@ -175,18 +251,30 @@ mod tests {
         let lexer = Lexer::new("red<red>red</red>red");
         let mut parser = Parser::new(lexer);
         assert_eq!(parser.next(), Some(Ok(Node::Text("red"))));
-        assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("red"))));
+        assert_eq!(
+            parser.next(),
+            Some(Ok(Node::TagOpener(Tag::Color(Color::Red))))
+        );
         assert_eq!(parser.next(), Some(Ok(Node::Text("red"))));
-        assert_eq!(parser.next(), Some(Ok(Node::StyleCloser("red"))));
+        assert_eq!(
+            parser.next(),
+            Some(Ok(Node::TagCloser(Some(Tag::Color(Color::Red)))))
+        );
         assert_eq!(parser.next(), Some(Ok(Node::Text("red"))));
         assert_eq!(parser.next(), None);
 
         let lexer = Lexer::new("bold<bold>bold</bold>bold");
         let mut parser = Parser::new(lexer);
         assert_eq!(parser.next(), Some(Ok(Node::Text("bold"))));
-        assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("bold"))));
+        assert_eq!(
+            parser.next(),
+            Some(Ok(Node::TagOpener(Tag::Styles(Styles::Bold))))
+        );
         assert_eq!(parser.next(), Some(Ok(Node::Text("bold"))));
-        assert_eq!(parser.next(), Some(Ok(Node::StyleCloser("bold"))));
+        assert_eq!(
+            parser.next(),
+            Some(Ok(Node::TagCloser(Some(Tag::Styles(Styles::Bold)))))
+        );
         assert_eq!(parser.next(), Some(Ok(Node::Text("bold"))));
         assert_eq!(parser.next(), None);
     }
@@ -196,18 +284,33 @@ mod tests {
         let lexer = Lexer::new("ab<red>cd<bold>ef</red>gh</bold>ij<green>kl</>mn");
         let mut parser = Parser::new(lexer);
         assert_eq!(parser.next(), Some(Ok(Node::Text("ab"))));
-        assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("red"))));
+        assert_eq!(
+            parser.next(),
+            Some(Ok(Node::TagOpener(Tag::Color(Color::Red))))
+        );
         assert_eq!(parser.next(), Some(Ok(Node::Text("cd"))));
-        assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("bold"))));
+        assert_eq!(
+            parser.next(),
+            Some(Ok(Node::TagOpener(Tag::Styles(Styles::Bold))))
+        );
         assert_eq!(parser.next(), Some(Ok(Node::Text("ef"))));
-        assert_eq!(parser.next(), Some(Ok(Node::StyleCloser("red"))));
+        assert_eq!(
+            parser.next(),
+            Some(Ok(Node::TagCloser(Some(Tag::Color(Color::Red)))))
+        );
         assert_eq!(parser.next(), Some(Ok(Node::Text("gh"))));
-        assert_eq!(parser.next(), Some(Ok(Node::StyleCloser("bold"))));
+        assert_eq!(
+            parser.next(),
+            Some(Ok(Node::TagCloser(Some(Tag::Styles(Styles::Bold)))))
+        );
         assert_eq!(parser.next(), Some(Ok(Node::Text("ij"))));
-        assert_eq!(parser.next(), Some(Ok(Node::StyleOpener("green"))));
+        assert_eq!(
+            parser.next(),
+            Some(Ok(Node::TagOpener(Tag::Color(Color::Green))))
+        );
         assert_eq!(parser.next(), Some(Ok(Node::Text("kl"))));
         // TODO: fix this tag closer if StyleCloser holds an Option
-        assert_eq!(parser.next(), Some(Ok(Node::StyleCloser(""))));
+        assert_eq!(parser.next(), Some(Ok(Node::TagCloser(None))));
         assert_eq!(parser.next(), Some(Ok(Node::Text("mn"))));
         assert_eq!(parser.next(), None);
     }
