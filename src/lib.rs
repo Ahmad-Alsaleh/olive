@@ -43,6 +43,33 @@
 //! ```
 //!
 
+// TODO: add rgb and hex and tag parsing like so
+// let _x = "<rgb(125,16,17) tag(my-name)>hello</tag(my-tag)>";
+// let _x = "<#A1B2C3>hello</>";
+
+// TODO: find more lints that are good like this one
+#![warn(missing_docs)]
+
+use crate::{lex::Lexer, parser::Parser, styler::Styler};
+
 mod lex;
 mod parser;
 mod styler;
+
+// TODO:
+// we can do many things here (maybe make one func per option and let the lib user decide)
+// we can either do: styler.collect::<Vec<_>>() and print at once.
+// or we can do: if styler.any(|x|x.is_err()) { panic! or return an error }
+// or we can do: styler.for_each(|x| print!(x)); println!(); (but panic or return an error)
+// or we can implement Write for `Styler` which will help us avoid allocating as we are writing
+// directly to the buffer
+
+pub fn pprint(s: &str) {
+    let styler = Styler::new(Parser::new(Lexer::new(s)));
+    styler.for_each(|x| print!("{}", x.unwrap()));
+}
+
+pub fn pprintln(s: &str) {
+    pprint(s);
+    println!();
+}
